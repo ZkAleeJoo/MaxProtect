@@ -336,12 +336,15 @@ public class ProtectionCreationManager {
     private void saveProtectionFile(ProtectionDraft draft, File file) throws IOException {
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.set("protection.id", draft.getProtectionId());
-        yaml.set("protection.display-name", draft.getDisplayName());
+        yaml.set("protection.display-name", draft.getNameOverride());
         yaml.set("protection.radius", draft.getRadius());
         yaml.set("protection.priority", 0);
 
-        yaml.set("item.block", draft.getBlockItem());
-        yaml.set("item.lore", plugin.getConfigManager().getProtectionItemLore());
+        ItemStack block = draft.getBlockItem();
+        yaml.set("item.block", block);
+        if (!block.getItemMeta().hasLore()) {
+            yaml.set("item.lore", plugin.getConfigManager().getProtectionItemLore());
+        }
 
         yaml.set("price", draft.getPrice());
         yaml.set("price-rent", 0.0D);

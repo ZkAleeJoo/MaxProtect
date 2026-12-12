@@ -304,6 +304,7 @@ menus:
           - "&7Uses the block currently"
           - "&7held in your hand."
           - ""
+          - "&7Copies its custom name and lore."
           - "&8Also keeps custom head skins."
           - ""
           - "&#FFA751&l➥ &eHold a block and click"

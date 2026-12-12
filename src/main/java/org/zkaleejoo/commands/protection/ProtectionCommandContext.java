@@ -23,11 +23,10 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataType;
 import org.zkaleejoo.MaxProtect;
 import org.zkaleejoo.permissions.MaxProtectPermissions;
 import org.zkaleejoo.protection.ProtectionCommandSupport;
+import org.zkaleejoo.protection.ProtectionItemAppearance;
 import org.zkaleejoo.protection.ProtectionLimitProfile;
 import org.zkaleejoo.protection.ProtectionRegionManager.InviteCreateResult;
 import org.zkaleejoo.protection.ProtectionRegionManager.InviteResponseResult;
@@ -226,15 +225,6 @@ public class ProtectionCommandContext {
             return null;
         }
 
-        if (!yaml.contains("protection.display-name") && !yaml.contains("display-name")) {
-            warnInvalidProtection(id, "missing protection.display-name");
-            return null;
-        }
-        String displayName = yaml.getString("protection.display-name", yaml.getString("display-name"));
-        if (displayName == null || displayName.isBlank()) {
-            warnInvalidProtection(id, "missing protection.display-name");
-            return null;
-        }
         Integer radius = loadRadius(yaml, id);
         if (radius == null) {
             return null;
@@ -243,11 +233,13 @@ public class ProtectionCommandContext {
         if (price == null) {
             return null;
         }
-        List<String> lore = yaml.getStringList("item.lore");
-        if (lore.isEmpty()) {
-            lore = plugin.getConfigManager().getProtectionItemLore();
+        ProtectionItemAppearance appearance = ProtectionItemAppearance.read(yaml, blockItem, id, radius, price,
+                plugin.getConfigManager().getProtectionItemLore());
+        if (appearance == null) {
+            warnInvalidProtection(id, "missing protection.display-name or named item.block");
+            return null;
         }
-        return new ProtectionDefinition(id, displayName, blockItem, radius, price, lore);
+        return new ProtectionDefinition(id, blockItem, radius, price, appearance);
     }
 
     void sendProtectionLoadFailure(CommandSender sender, String rawId) {
@@ -264,27 +256,8 @@ public class ProtectionCommandContext {
     }
 
     ItemStack buildProtectionItem(ProtectionDefinition protection, int amount) {
-        ItemStack item = protection.blockItem().clone();
-        item.setAmount(amount);
-
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            meta.displayName(MessageUtils.getColoredMessage(protection.displayName()));
-            List<Component> lore = protection.lore().stream()
-                    .map(line -> line
-                            .replace("%id%", protection.id())
-                            .replace("%display_name%", protection.displayName())
-                            .replace("%material%", protection.material().name())
-                            .replace("%price%", String.valueOf(protection.price()))
-                            .replace("%radius%", String.valueOf(protection.radius())))
-                    .map(MessageUtils::getColoredMessage)
-                    .toList();
-            meta.lore(lore);
-            meta.getPersistentDataContainer().set(protectionIdKey, PersistentDataType.STRING, protection.id());
-            meta.getPersistentDataContainer().set(protectionRadiusKey, PersistentDataType.INTEGER, protection.radius());
-            item.setItemMeta(meta);
-        }
-        return item;
+        return protection.appearance().buildItem(protection.blockItem(), amount, protectionIdKey, protection.id(),
+                protectionRadiusKey, protection.radius());
     }
 
     int giveProtectionItems(Player player, ProtectionDefinition protection, int amount) {
@@ -566,10 +539,7 @@ public class ProtectionCommandContext {
         plugin.getLogger().warning("Protection '" + id + "' has invalid YAML: " + reason + ".");
     }
 
-    record ProtectionDefinition(String id, String displayName, ItemStack blockItem, int radius, double price,
-            List<String> lore) {
-        private Material material() {
-            return blockItem.getType();
-        }
+    record ProtectionDefinition(String id, ItemStack blockItem, int radius, double price,
+            ProtectionItemAppearance appearance) {
     }
 }

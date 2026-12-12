@@ -21,6 +21,10 @@ public class MessageUtils {
                 .decoration(TextDecoration.ITALIC, false);
     }
 
+    public static String toLegacyText(Component component) {
+        return SERIALIZER.serialize(component);
+    }
+
     public static void broadcastToPlayersOnly(String message) {
         if (message == null || message.isEmpty())
             return;

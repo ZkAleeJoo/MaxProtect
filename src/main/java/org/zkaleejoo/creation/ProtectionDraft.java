@@ -2,11 +2,13 @@ package org.zkaleejoo.creation;
 
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
+import org.zkaleejoo.protection.ProtectionItemAppearance;
 
 public class ProtectionDraft {
 
     private String protectionId;
-    private String displayName;
+    private String nameOverride;
+    private String blockName;
     private ItemStack blockItem;
     private Integer radius;
     private Double price;
@@ -20,11 +22,15 @@ public class ProtectionDraft {
     }
 
     public String getDisplayName() {
-        return displayName;
+        return nameOverride == null ? blockName : nameOverride;
+    }
+
+    public String getNameOverride() {
+        return nameOverride;
     }
 
     public void setDisplayName(String displayName) {
-        this.displayName = displayName;
+        this.nameOverride = displayName;
     }
 
     public Material getBlockType() {
@@ -36,11 +42,12 @@ public class ProtectionDraft {
     }
 
     public void setBlockType(Material blockType) {
-        this.blockItem = blockType == null ? null : new ItemStack(blockType);
+        setBlockItem(blockType == null ? null : new ItemStack(blockType));
     }
 
     public void setBlockItem(ItemStack blockItem) {
         this.blockItem = blockItem == null ? null : blockItem.clone();
+        this.blockName = blockItem == null ? null : ProtectionItemAppearance.templateName(blockItem);
     }
 
     public Integer getRadius() {
@@ -61,7 +68,7 @@ public class ProtectionDraft {
 
     public boolean isComplete() {
         return protectionId != null
-                && displayName != null
+                && getDisplayName() != null
                 && blockItem != null
                 && radius != null
                 && price != null;
@@ -70,7 +77,7 @@ public class ProtectionDraft {
     public String getDisplayValue(String fieldId, String unsetValue) {
         return switch (fieldId) {
             case "protection-id" -> protectionId == null ? unsetValue : "&f" + protectionId;
-            case "display-name" -> displayName == null ? unsetValue : displayName;
+            case "display-name" -> getDisplayName() == null ? unsetValue : getDisplayName();
             case "block-type" -> blockItem == null ? unsetValue : "&f" + blockItem.getType().name();
             case "radius" -> radius == null ? unsetValue : "&f" + radius + "x" + radius;
             case "price" -> price == null ? unsetValue : "&f" + price;

@@ -923,19 +923,6 @@ public class ProtectionRegionManager implements Listener {
                 plugin.getConfigManager().getProtectionDefaultActionbarEnter()));
         String actionbarExit = yaml.getString("actionbar.exit", yaml.getString("protection.flags.actionbar.exit",
                 plugin.getConfigManager().getProtectionDefaultActionbarExit()));
-        if (!yaml.contains("protection.display-name") && !yaml.contains("display-name")) {
-            warnInvalidProtection(id, "missing protection.display-name");
-            return null;
-        }
-        String displayName = yaml.getString("protection.display-name", yaml.getString("display-name"));
-        if (displayName == null || displayName.isBlank()) {
-            warnInvalidProtection(id, "missing protection.display-name");
-            return null;
-        }
-        List<String> lore = yaml.getStringList("item.lore");
-        if (lore.isEmpty()) {
-            lore = plugin.getConfigManager().getProtectionItemLore();
-        }
         ItemStack blockItem = loadBlockItem(yaml);
         if (blockItem == null) {
             warnInvalidProtection(id, "missing or invalid item.block/item.material");
@@ -949,7 +936,13 @@ public class ProtectionRegionManager implements Listener {
         if (rentPrice == null) {
             return null;
         }
-        return new ProtectionDefinition(id, displayName, blockItem, radius, priority, price, rentPrice, lore,
+        ProtectionItemAppearance appearance = ProtectionItemAppearance.read(yaml, blockItem, id, radius, price,
+                plugin.getConfigManager().getProtectionItemLore());
+        if (appearance == null) {
+            warnInvalidProtection(id, "missing protection.display-name or named item.block");
+            return null;
+        }
+        return new ProtectionDefinition(id, blockItem, radius, priority, price, rentPrice, appearance,
                 regionIdFormat, actionbarEnter, actionbarExit, yaml);
     }
 
@@ -1053,29 +1046,6 @@ public class ProtectionRegionManager implements Listener {
         return normalizedId
                 .map(id -> new File(new File(plugin.getDataFolder(), "protections"), id + ".yml").isFile())
                 .orElse(false);
-    }
-
-    private ItemStack buildProtectionItem(ProtectionDefinition definition, int amount) {
-        ItemStack item = definition.blockItem().clone();
-        item.setAmount(amount);
-
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            meta.displayName(MessageUtils.getColoredMessage(definition.displayName()));
-            meta.lore(definition.lore().stream()
-                    .map(line -> line
-                            .replace("%id%", definition.id())
-                            .replace("%display_name%", definition.displayName())
-                            .replace("%material%", definition.blockItem().getType().name())
-                            .replace("%price%", String.valueOf(definition.price()))
-                            .replace("%radius%", String.valueOf(definition.radius())))
-                    .map(MessageUtils::getColoredMessage)
-                    .toList());
-            meta.getPersistentDataContainer().set(protectionIdKey, PersistentDataType.STRING, definition.id());
-            meta.getPersistentDataContainer().set(protectionRadiusKey, PersistentDataType.INTEGER, definition.radius());
-            item.setItemMeta(meta);
-        }
-        return item;
     }
 
     private boolean canFit(PlayerInventory inventory, ItemStack item) {
@@ -2088,7 +2058,8 @@ public class ProtectionRegionManager implements Listener {
     private ItemStack buildReturnItem(PlacedProtection placed) {
         ProtectionDefinition definition = loadProtection(placed.protectionId());
         if (definition != null) {
-            return buildProtectionItem(definition, 1);
+            return definition.appearance().buildItem(definition.blockItem(), 1, protectionIdKey, definition.id(),
+                    protectionRadiusKey, definition.radius());
         }
         if (!placed.isLegacyImported()) {
             return null;
@@ -3012,7 +2983,7 @@ public class ProtectionRegionManager implements Listener {
         ProtectionDefinition definition = loadProtection(placed.protectionId());
         String displayName = definition == null
                 ? legacyDisplayName(placed)
-                : definition.displayName();
+                : definition.appearance().displayName();
         int radius = definition == null ? Math.max(0, (placed.maxX() - placed.minX()) / 2) : definition.radius();
         ProtectedRegion region = getWorldGuardRegion(placed);
         int ownerCount = region == null ? 1 : Math.max(1, region.getOwners().size());
@@ -3199,8 +3170,8 @@ public class ProtectionRegionManager implements Listener {
     private record CachedDefinition(FileTime modified, long size, ProtectionDefinition definition) {
     }
 
-    private record ProtectionDefinition(String id, String displayName, ItemStack blockItem, int radius, int priority,
-            double price, double rentPrice, List<String> lore, String regionIdFormat,
+    private record ProtectionDefinition(String id, ItemStack blockItem, int radius, int priority,
+            double price, double rentPrice, ProtectionItemAppearance appearance, String regionIdFormat,
             String actionbarEnter, String actionbarExit, YamlConfiguration yaml) {
     }
 

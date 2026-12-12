@@ -67,6 +67,10 @@ When you start the plugin for the first time, several key files and folders will
 
 > **Tip:** The plugin offers an in-game command to visually generate protection blocks and their YAMLs automatically without having to manually touch the `protections/` folder: `/mp create`.
 
+To reuse a decorated block, hold it in your main hand, open `/mp create`, and click **Block Type**. Its custom name fills the **Display Name** field, and the stone keeps the original lore, including colors and blank lines. You can enter a different display name in the menu. If the block has no custom name, enter one. If it has no lore, MaxProtect uses the configured default lore.
+
+In a stone's YAML file, `protection.display-name` and `item.lore` override the corresponding text on `item.block`. For an existing stone whose saved block already has custom text, remove the corresponding override to use that text on future copies.
+
 Each placed stone needs a region ID unique across all worlds. Include `%world%` in `worldguard.region-id-format` if players should be able to place the same stone type at matching coordinates in different worlds.
 
 ---
